@@ -88,7 +88,7 @@ const Cloud = {
     try {
       const cur = this.rowsOf(DB), up = [], keys = [];
       for (const [k, r] of Object.entries(cur)) { const s = JSON.stringify(r.data); if (this.snap[k] !== s) { up.push({ clinic_id: this.clinicId, coll: r.coll, id: r.id, data: r.data, deleted: false }); keys.push([k, s]); } }
-      for (const k of Object.keys(this.snap)) if (!cur[k]) { const [coll, id] = [k.slice(0, k.indexOf('|')), k.slice(k.indexOf('|') + 1)]; up.push({ clinic_id: this.clinicId, coll, id, data: null, deleted: true }); keys.push([k, null]); }
+      for (const k of Object.keys(this.snap)) if (!cur[k]) { const [coll, id] = [k.slice(0, k.indexOf('|')), k.slice(k.indexOf('|') + 1)]; up.push({ clinic_id: this.clinicId, coll, id, data: JSON.parse(this.snap[k]), deleted: true }); /* بنسيب آخر نسخة عشان لو اتمسحت بالغلط نرجّعها */ keys.push([k, null]); }
       for (let i = 0; i < up.length; i += 500) {
         const { error } = await this.sb.from('records').upsert(up.slice(i, i + 500), { onConflict: 'clinic_id,coll,id' });
         if (error) throw error;
@@ -166,6 +166,7 @@ function renderCloudGate(msg = '') {
   let root = document.getElementById('loginRoot');
   if (!root) { root = document.createElement('div'); root.id = 'loginRoot'; document.body.appendChild(root); }
   const up = cloudMode === 'up';
+  if (cloudMode === 'forgot' || cloudMode === 'newpass') { root.innerHTML = forgotHTML(msg); return; }
   root.innerHTML = `<div class="login-wrap"><div class="login-card">
     <div class="row" style="justify-content:center;margin-bottom:6px"><div class="brand-logo login-logo">ل</div></div>
     <h2 style="text-align:center;margin:0">${esc(APP.name)}</h2>
@@ -179,6 +180,7 @@ function renderCloudGate(msg = '') {
       ${msg ? `<div class="alert-strip" style="margin-top:12px">${msg}</div>` : ''}
       <button class="btn primary" id="cg_go" style="width:100%;padding:12px;margin-top:14px">${up ? 'اعمل الحساب' : 'دخول'}</button>
     </form>
+    ${up ? '' : `<p class="small" style="margin-top:10px;text-align:center"><a href="#" onclick="cloudMode='forgot';renderCloudGate();return false">نسيت كلمة السر؟</a></p>`}
     <p class="small muted" style="margin-top:14px;text-align:center">${up ? 'عندك حساب؟ <a href="#" onclick="cloudMode=\'in\';renderCloudGate();return false">ادخل</a>' : 'أول مرة؟ <a href="#" onclick="cloudMode=\'up\';renderCloudGate();return false">اعمل حساب للعيادة</a>'}</p>
     <p class="small muted" style="text-align:center">الدخول ده مرة واحدة على كل جهاز. بعده كل موظف بيدخل برقمه السري.</p>
   </div></div>`;
@@ -202,6 +204,45 @@ async function cloudAuth() {
     const m = String(e && e.message || '');
     renderCloudGateKeep(/Invalid login/i.test(m) ? 'الإيميل أو الباسورد غلط' : /not confirmed/i.test(m) ? 'لسه ما أكدتش الإيميل. افتح رسالة التأكيد ودوس على اللينك' : /registered|exists/i.test(m) ? 'الإيميل ده عليه حساب. ادخل بيه' : /fetch|network/i.test(m) ? 'مفيش نت. اتأكد من الاتصال وجرب تاني' : 'حصلت مشكلة: ' + esc(m));
   }
+}
+/* نسيت كلمة السر: لينك على الإيميل، يفتح السيستم على شاشة كلمة سر جديدة */
+function forgotHTML(msg) {
+  const np = cloudMode === 'newpass';
+  return `<div class="login-wrap"><div class="login-card">
+    <div class="row" style="justify-content:center;margin-bottom:6px"><div class="brand-logo login-logo">ل</div></div>
+    <h2 style="text-align:center;margin:0">${np ? 'كلمة سر جديدة' : 'نسيت كلمة السر'}</h2>
+    <div class="muted" style="text-align:center;margin-bottom:18px">${np ? 'اكتب كلمة السر الجديدة لحساب العيادة' : 'اكتب إيميل العيادة، وهنبعتلك عليه لينك تغيّر بيه كلمة السر'}</div>
+    <form onsubmit="event.preventDefault();${np ? 'saveNewPass()' : 'sendReset()'}"><div class="form-grid">
+      ${np ? `<label class="full">كلمة السر الجديدة<input id="np1" type="password" autocomplete="new-password" dir="ltr"></label>
+        <label class="full">اكتبها تاني<input id="np2" type="password" autocomplete="new-password" dir="ltr"></label>`
+      : '<label class="full">إيميل العيادة<input id="cg_email" type="email" autocomplete="username" dir="ltr"></label>'}
+    </div>
+    ${msg ? `<div class="alert-strip" style="margin-top:12px">${msg}</div>` : ''}
+    <button class="btn primary" id="cg_go" style="width:100%;padding:12px;margin-top:14px">${np ? 'احفظ وادخل' : 'ابعت اللينك'}</button></form>
+    ${np ? '' : `<p class="small" style="margin-top:14px;text-align:center"><a href="#" onclick="cloudMode='in';renderCloudGate();return false">رجوع للدخول</a></p>`}
+  </div></div>`;
+}
+async function sendReset() {
+  const email = val('cg_email');
+  if (!/^\S+@\S+\.\S+$/.test(email)) { renderCloudGateKeep('اكتب الإيميل صح'); return; }
+  const btn = $('#cg_go'); btn.disabled = true; btn.textContent = 'لحظة…';
+  const { error } = await Cloud.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error && /rate|seconds/i.test(error.message)) { renderCloudGateKeep('طلبت لينك من شوية. استنى دقيقة وجرب تاني'); return; }
+  if (error && /fetch|network/i.test(error.message)) { renderCloudGateKeep('مفيش نت. اتأكد من الاتصال وجرب تاني'); return; }
+  // نفس الرسالة سواء الإيميل عليه حساب ولا لأ، عشان محدش يعرف مين مشترك
+  renderCloudGateKeep('لو الإيميل ده عليه حساب، هيوصله لينك خلال دقايق. افتحه من نفس الجهاز ده. لو ما لقيتوش بص في الـ Spam.');
+}
+async function saveNewPass() {
+  const a = document.getElementById('np1').value, b = document.getElementById('np2').value;
+  if (a.length < 8) { renderCloudGate('كلمة السر لازم تكون 8 حروف على الأقل'); return; }
+  if (a !== b) { renderCloudGate('الكلمتين مش زي بعض'); return; }
+  const btn = $('#cg_go'); btn.disabled = true; btn.textContent = 'لحظة…';
+  const { error } = await Cloud.sb.auth.updateUser({ password: a });
+  if (error) { renderCloudGate(/expired|invalid|session/i.test(error.message) ? 'اللينك ده خلص. اطلب لينك جديد.' : 'حصلت مشكلة: ' + esc(error.message)); if (/expired|invalid|session/i.test(error.message)) cloudMode = 'forgot'; return; }
+  cloudMode = 'in';
+  history.replaceState(null, '', location.pathname + '#/dashboard');
+  await cloudStart();
+  toast('كلمة السر اتغيرت ✓');
 }
 function renderCloudGateKeep(msg) { const e = val('cg_email'), c = val('cg_clinic'); renderCloudGate(msg); if ($('#cg_email')) $('#cg_email').value = e; if ($('#cg_clinic')) $('#cg_clinic').value = c; }
 
@@ -298,10 +339,15 @@ async function cloudBoot() {
   renderCloudGate();
   $('#cg_go').disabled = true;
   try {
+    const h = location.hash; // لازم نقراه قبل ما المكتبة تمسحه
+    let recovery = /type=recovery/.test(h);
     await Cloud.loadLib();
     Cloud.sb = window.supabase.createClient(SUPA.url, SUPA.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    Cloud.sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') recovery = true; });
     $('#cg_go') && ($('#cg_go').disabled = false);
+    if (/error_description=/.test(h)) { history.replaceState(null, '', location.pathname); cloudMode = 'forgot'; renderCloudGate('اللينك ده خلص أو اتستخدم قبل كده. اطلب لينك جديد.'); return; }
     const { data: { session } } = await Cloud.sb.auth.getSession();
+    if (session && recovery) { cloudMode = 'newpass'; renderCloudGate(); return; }
     if (session) await cloudStart();
   } catch (e) {
     // مفيش نت خالص: افتح باللي على الجهاز
