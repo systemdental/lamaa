@@ -54,7 +54,8 @@ function renderLogin() {
       <div class="small muted" style="margin-bottom:8px">مين بيدخل؟</div>
       <div class="login-users">${users.map((x) => `<button class="login-user" onclick="loginPick='${x.id}';renderLogin()">
         <span class="avatar">${initials(x.name)}</span><span><b>${esc(x.name)}</b><span class="small muted" style="display:block">${ROLES[x.role]?.label || ''}</span></span></button>`).join('')}</div>
-      ${DB.live ? '' : '<p class="small muted" style="margin-top:16px">للتجربة: المالك 1234 · الاستقبال 1111 · الدكاترة الشركاء 2222 و 3333</p>'}`
+      ${DB.live ? '' : '<p class="small muted" style="margin-top:16px">للتجربة: المالك 1234 · الاستقبال 1111 · الدكاترة الشركاء 2222 و 3333</p>'}
+      ${typeof Cloud !== 'undefined' && Cloud.on ? '<p class="small" style="margin-top:14px;text-align:center"><a href="#" onclick="cloudSignOut();return false">خروج من حساب العيادة</a></p>' : ''}`
     : `
       <div class="row" style="margin-bottom:12px"><span class="avatar">${initials(u.name)}</span><b style="flex:1">${esc(u.name)}</b><button class="btn sm ghost" onclick="loginPick=null;renderLogin()">تغيير</button></div>
       <div class="field"><label>الرقم السري</label><input id="pinInp" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="font-size:22px;text-align:center;letter-spacing:8px"></div>
