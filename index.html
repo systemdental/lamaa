@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#6d28d9" id="themeColor">
+  <script>
+    /* الثيم بيتحدد قبل ما الصفحة تترسم عشان ماتنورش أبيض لحظة في الوضع المظلم.
+       لو المستخدم ما اختارش، بنمشي على إعداد الجهاز. */
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('lamaa_theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <title>لمعة — إدارة عيادات الأسنان</title>
+  <meta name="claude:search" content="نسخة مبدئية لنظام إدارة عيادات أسنان باللغة العربية وباللون البنفسجي. فيه أجندة مواعيد لكل دكتور، وملف مريض بخريطة أسنان وخطط علاج وتوقيع، وفواتير ومديونيات، ومتابعة شغل المعامل، ونسب الدكاترة، وتقرير يومي. فيه تسجيل دخول لكل موظف بصلاحيات وسجل تعديلات، وتذكير مواعيد وريكول على واتساب، ومتابعة أقساط، وشاشة كشف وروشتة وأشعة، وقائمة انتظار، وحجز أونلاين، وتقارير بتتصدر Excel. فيه وضع مظلم، وشكل للموبايل بشريط تنقل تحت. Dental clinic management system prototype, practice management, PMS.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%236d28d9'/><text x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>ل</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo">ل</div>
+        <div>
+          <div class="brand-name" id="brandName">لمعة</div>
+          <div class="brand-sub">إدارة عيادات الأسنان</div>
+        </div>
+      </div>
+      <nav class="nav" id="nav"></nav>
+      <div class="sidebar-foot"></div>
+    </aside>
+    <div class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+    <div class="main">
+      <header class="topbar">
+        <button class="btn ghost menu-btn" onclick="toggleSidebar()">☰</button>
+        <button class="btn back-btn" id="backBtn" onclick="goBack()" title="رجوع (Alt + ←)">→ <span class="lbl">رجوع</span></button>
+        <h1 id="pageTitle"></h1>
+        <div class="search">
+          <input id="globalSearch" placeholder="ابحث عن مريض بالاسم أو الموبايل أو الكود…" autocomplete="off">
+          <div class="search-results" id="searchResults"></div>
+        </div>
+        <span id="cloudDot" class="cloud-dot"></span>
+        <button class="btn ghost theme-btn" id="themeBtn" onclick="toggleTheme()" title="الوضع المظلم"></button>
+      </header>
+      <main class="content" id="view"></main>
+    </div>
+  </div>
+  <nav class="bottom-nav" id="bottomNav"></nav>
+  <div id="modalRoot"></div>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/followup.js"></script>
+  <script src="js/installments.js"></script>
+  <script src="js/visits.js"></script>
+  <script src="js/public.js"></script>
+  <script src="js/consent.js"></script>
+  <script src="js/backup.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/reports.js"></script>
+  <script src="js/boot.js"></script>
+</body>
+</html>
