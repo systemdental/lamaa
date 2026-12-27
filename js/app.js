@@ -458,6 +458,7 @@ function openQuick(pid, fromAppt) {
   openModal({
     title: `${esc(p.name)} — تشخيص وحساب`,
     body: `${fromAppt ? `<div class="small muted" style="margin-bottom:10px">✓ الكشف خلص. سجّل اللي اتعمل ودفع كام، أو دوس «إلغاء» لو هتسجله بعدين.</div>` : ''}${isCritical(p) ? `<div class="alert-strip" style="margin-bottom:12px">⚠️ ${esc(p.conditions.join(' · '))}</div>` : ''}
+      ${m ? todayPaysHTML(pid) : ''}
       ${m ? `<div class="grid g3" style="margin-bottom:14px">
         <div class="card kpi" style="padding:10px 12px"><div class="label">دفع لحد دلوقتي</div><div class="value" style="font-size:19px">${money(patientPaid(pid))}</div></div>
         <div class="card kpi" style="padding:10px 12px"><div class="label">${b < 0 ? 'ليه رصيد' : 'عليه'}</div><div class="value" style="font-size:19px;color:${b > 0 ? 'var(--bad)' : 'inherit'}">${money(Math.abs(b))}</div></div>
@@ -488,6 +489,58 @@ function openQuick(pid, fromAppt) {
   setTimeout(() => (fromAppt && m ? $('#q_paid') : $('#q_dx'))?.focus(), 50);
 }
 let quickAppt = null;
+
+/* ---------- تعديل أو مسح دفعة اتسجلت غلط ---------- */
+function todayPaysHTML(pid) {
+  const pays = DB.payments.filter((x) => x.patientId === pid && x.date === todayISO());
+  if (!pays.length) return '';
+  return `<div class="small" style="margin-bottom:10px">اتدفع النهارده: ${pays.map((x) => `<a href="#" onclick="openPayEdit('${x.id}','${pid}');return false">${money(x.amount)} ${PAY_METHODS[x.method] || ''} ✎</a>`).join(' · ')} <span class="muted">(دوس على المبلغ عشان تعدله)</span></div>`;
+}
+function openPayEdit(id, backToQuick) {
+  const x = byId(DB.payments, id); if (!x) return;
+  const p = patient(x.patientId);
+  const closed = DB.closings && DB.closings[x.date];
+  openModal({
+    title: `تعديل دفعة — ${esc(p?.name || '')}`,
+    body: `${closed ? '<div class="alert-strip" style="margin-bottom:12px">اليوم ده اتقفل حسابه. لو عدّلت، هتحتاج تراجع تقفيلة اليوم.</div>' : ''}
+      <div class="form-grid">
+        <div class="field"><label>المبلغ</label><input id="pe_amt" type="number" min="0" value="${Number(x.amount)}"></div>
+        <div class="field"><label>طريقة الدفع</label><select id="pe_m">${Object.entries(PAY_METHODS).map(([k, v]) => `<option value="${k}" ${k === x.method ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="field"><label>التاريخ</label><input id="pe_date" type="date" value="${x.date}"></div>
+      </div>
+      <p class="small muted">الدفعة كانت ${money(x.amount)} يوم ${fmtShort(x.date)}. التعديل بيتسجل في سجل العمليات.</p>`,
+    foot: `${can('delete') ? `<button class="btn danger" onclick="deletePay('${id}','${backToQuick || ''}')">مسح الدفعة</button>` : ''}<div class="spacer"></div><button class="btn" onclick="${backToQuick ? `openQuick('${backToQuick}')` : 'closeModal()'}">رجوع</button><button class="btn primary" onclick="savePayEdit('${id}','${backToQuick || ''}')">حفظ</button>`,
+  });
+  setTimeout(() => { $('#pe_amt')?.focus(); $('#pe_amt')?.select(); }, 50);
+}
+function savePayEdit(id, back) {
+  const x = byId(DB.payments, id); if (!x) return;
+  const amt = Number(val('pe_amt')), m = val('pe_m'), d = val('pe_date') || x.date;
+  if (!(amt > 0)) { toast('اكتب المبلغ، ولو عايز تلغيها دوس «مسح الدفعة»'); return; }
+  const before = `${money(x.amount)} ${PAY_METHODS[x.method]} ${x.date}`;
+  // لو المبلغ زاد عن باقي الفاتورة، الزيادة بتبقى رصيد للمريض
+  if (x.invoiceId) {
+    const inv = byId(DB.invoices, x.invoiceId);
+    const room = inv ? invoiceTotal(inv) - (invoicePaid(inv) - Number(x.amount)) : amt;
+    if (amt > room) { x.amount = Math.max(0, room); DB.payments.push({ id: uid(), patientId: x.patientId, invoiceId: null, amount: amt - x.amount, method: m, date: d, note: 'زيادة من تعديل دفعة' }); }
+    else x.amount = amt;
+    if (!x.amount) DB.payments = DB.payments.filter((y) => y.id !== x.id);
+  } else x.amount = amt;
+  x.method = m; x.date = d;
+  logA('تعديل دفعة', `${before} ← ${money(amt)} ${PAY_METHODS[m]} ${d}`, x.patientId);
+  rerender();
+  toast('الدفعة اتعدلت ✓');
+  if (back) openQuick(back); else closeModal();
+}
+function deletePay(id, back) {
+  const x = byId(DB.payments, id); if (!x) return;
+  confirmBox(`هتمسح دفعة ${money(x.amount)} بتاريخ ${fmtShort(x.date)}. متأكد؟`, () => {
+    DB.payments = DB.payments.filter((y) => y.id !== id);
+    logA('مسح دفعة', `${money(x.amount)} ${PAY_METHODS[x.method]} ${x.date}`, x.patientId);
+    rerender(); toast('الدفعة اتمسحت');
+    if (back) openQuick(back);
+  });
+}
 function saveQuick(pid) {
   const err = (t) => { const e = $('#q_err'); e.textContent = t; e.style.display = 'block'; };
   const dx = val('q_dx'), docId = val('q_doc'), tooth = Number(val('q_tooth')) || null;
@@ -856,8 +909,8 @@ function tabBilling(p) {
       <table class="tbl"><thead><tr><th>رقم</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>الحالة</th></tr></thead><tbody>
       ${invs.map((i) => invRow(i)).join('') || '<tr><td colspan="5" class="empty">مفيش فواتير</td></tr>'}</tbody></table></div>
     <div class="card"><div class="card-head"><h3>المدفوعات</h3><button class="btn primary sm" onclick="openPayment('${p.id}')">+ تحصيل</button></div>
-      <table class="tbl"><thead><tr><th>التاريخ</th><th>المبلغ</th><th>الطريقة</th><th>على فاتورة</th></tr></thead><tbody>
-      ${pays.map((x) => `<tr><td>${fmtShort(x.date)}</td><td class="num bold">${money(x.amount)}</td><td>${PAY_METHODS[x.method]}</td><td>${x.invoiceId ? byId(DB.invoices, x.invoiceId)?.no : badge('عربون / رصيد', 'gray')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">مفيش مدفوعات</td></tr>'}</tbody></table></div>
+      <table class="tbl"><thead><tr><th>التاريخ</th><th>المبلغ</th><th>الطريقة</th><th>على فاتورة</th><th></th></tr></thead><tbody>
+      ${pays.map((x) => `<tr><td>${fmtShort(x.date)}</td><td class="num bold">${money(x.amount)}</td><td>${PAY_METHODS[x.method]}</td><td>${x.invoiceId ? byId(DB.invoices, x.invoiceId)?.no : badge('عربون / رصيد', 'gray')}</td><td>${can('money') ? `<button class="btn sm ghost" onclick="openPayEdit('${x.id}')" title="تعديل الدفعة">✎</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">مفيش مدفوعات</td></tr>'}</tbody></table></div>
   </div>`;
 }
 function invStatusBadge(i) {
