@@ -381,6 +381,8 @@ function setApptStatus(id, st) {
   rerender();
   const m = ['cancelled', 'no_show'].includes(st) && a.date >= todayISO() ? waitlistMatches(a) : [];
   if (m.length) waitlistPrompt(a, m);
+  // أول ما الكشف يخلص: افتح التشخيص والحساب على طول، والإجراء وسعره متعبيين من الحجز
+  else if (st === 'completed' && patient(a.patientId)) openQuick(a.patientId, a);
   else toast(`الحالة: ${APPT_STATUS[st].label}`);
 }
 /* لما ميعاد يفضى: بنعرض اللي في قائمة الانتظار ممكن ياخدوه */
@@ -448,14 +450,14 @@ function renderPatientRows() {
 }
 
 /* ---------- التسجيل السريع: التشخيص والحساب من غير ما تفتح ملف المريض ---------- */
-function openQuick(pid) {
+function openQuick(pid, fromAppt) {
   const p = patient(pid), b = patientBalance(pid);
-  const ap = DB.appointments.filter((a) => a.patientId === pid && a.date === todayISO()).sort((a, c) => c.start.localeCompare(a.start))[0];
+  const ap = fromAppt || DB.appointments.filter((a) => a.patientId === pid && a.date === todayISO()).sort((a, c) => c.start.localeCompare(a.start))[0];
   const docId = ap?.doctorId || partnerId() || currentUser()?.doctorId || DB.doctors[0].id;
   const m = can('money');
   openModal({
     title: `${esc(p.name)} — تشخيص وحساب`,
-    body: `${isCritical(p) ? `<div class="alert-strip" style="margin-bottom:12px">⚠️ ${esc(p.conditions.join(' · '))}</div>` : ''}
+    body: `${fromAppt ? `<div class="small muted" style="margin-bottom:10px">✓ الكشف خلص. سجّل اللي اتعمل ودفع كام، أو دوس «إلغاء» لو هتسجله بعدين.</div>` : ''}${isCritical(p) ? `<div class="alert-strip" style="margin-bottom:12px">⚠️ ${esc(p.conditions.join(' · '))}</div>` : ''}
       ${m ? `<div class="grid g3" style="margin-bottom:14px">
         <div class="card kpi" style="padding:10px 12px"><div class="label">دفع لحد دلوقتي</div><div class="value" style="font-size:19px">${money(patientPaid(pid))}</div></div>
         <div class="card kpi" style="padding:10px 12px"><div class="label">${b < 0 ? 'ليه رصيد' : 'عليه'}</div><div class="value" style="font-size:19px;color:${b > 0 ? 'var(--bad)' : 'inherit'}">${money(Math.abs(b))}</div></div>
@@ -475,13 +477,17 @@ function openQuick(pid) {
     foot: `<button class="btn ghost" onclick="closeModal();go('#/patient/${pid}')">فتح الملف كامل</button><div class="spacer"></div><button class="btn" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="saveQuick('${pid}')">حفظ</button>`,
     onMount: () => {
       if (!m) return;
+      const pr = fromAppt?.procId && proc(fromAppt.procId);
+      if (pr) { $('#q_proc').value = pr.id; $('#q_price').value = pr.price || ''; }
       const upd = () => { const after = b + (Number(val('q_price')) || 0) - (Number(val('q_paid')) || 0); $('#q_after').innerHTML = `بعد الحفظ: ${after > 0 ? `<b style="color:var(--bad)">عليه ${money(after)}</b>` : after < 0 ? `<b>ليه رصيد ${money(-after)}</b>` : '<b>خالص</b>'}`; };
       ['q_price', 'q_paid', 'q_proc'].forEach((id) => { $('#' + id).addEventListener('input', upd); $('#' + id).addEventListener('change', upd); });
       upd();
     },
   });
-  setTimeout(() => $('#q_dx')?.focus(), 50);
+  quickAppt = fromAppt?.id || null;
+  setTimeout(() => (fromAppt && m ? $('#q_paid') : $('#q_dx'))?.focus(), 50);
 }
+let quickAppt = null;
 function saveQuick(pid) {
   const err = (t) => { const e = $('#q_err'); e.textContent = t; e.style.display = 'block'; };
   const dx = val('q_dx'), docId = val('q_doc'), tooth = Number(val('q_tooth')) || null;
@@ -490,7 +496,7 @@ function saveQuick(pid) {
   if (price && !procId) return err('اختار اللي اتعمل عشان يتسجل في الفاتورة');
   const done = [];
   if (dx) {
-    DB.visits.push({ id: uid(), patientId: pid, doctorId: docId, date: todayISO(), apptId: null, complaint: '', diagnosis: dx + (tooth ? ` — سنة ${toothLabel(tooth)}` : ''), notes: '', rx: [], by: currentUser()?.id || null, at: new Date().toISOString() });
+    DB.visits.push({ id: uid(), patientId: pid, doctorId: docId, date: todayISO(), apptId: quickAppt, complaint: '', diagnosis: dx + (tooth ? ` — سنة ${toothLabel(tooth)}` : ''), notes: '', rx: [], by: currentUser()?.id || null, at: new Date().toISOString() });
     logA('تشخيص', dx, pid); done.push('التشخيص');
   }
   if (procId && price) {
