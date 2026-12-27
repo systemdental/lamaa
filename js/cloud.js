@@ -181,7 +181,7 @@ function renderCloudGate(msg = '') {
       <button class="btn primary" id="cg_go" style="width:100%;padding:12px;margin-top:14px">${up ? 'اعمل الحساب' : 'دخول'}</button>
     </form>
     ${up ? '' : `<p class="small" style="margin-top:10px;text-align:center"><a href="#" onclick="cloudMode='forgot';renderCloudGate();return false">نسيت كلمة السر؟</a></p>`}
-    <p class="small muted" style="margin-top:14px;text-align:center">${up ? 'عندك حساب؟ <a href="#" onclick="cloudMode=\'in\';renderCloudGate();return false">ادخل</a>' : 'أول مرة؟ <a href="#" onclick="cloudMode=\'up\';renderCloudGate();return false">اعمل حساب للعيادة</a>'}</p>
+    <p class="small muted" style="margin-top:14px;text-align:center">${supportLine('لسه ما عندكش حساب؟ الحسابات بنعملها إحنا، كلّمنا:')}</p>
     <p class="small muted" style="text-align:center">الدخول ده مرة واحدة على كل جهاز. بعده كل موظف بيدخل برقمه السري.</p>
   </div></div>`;
 }
@@ -261,6 +261,8 @@ async function cloudStart() {
     fresh = true;
   }
   Cloud.clinicId = cid;
+  ({ data: Cloud.status } = await Cloud.sb.rpc('my_status'));
+  if (subExpired()) { renderExpired(); return; }
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch (e) { saved = null; }
   const rows = await Cloud.loadInitial();
   const hasData = rows.some((r) => !r.deleted && r.coll === 'users');
@@ -328,6 +330,7 @@ function finishCloudBoot() {
   document.body.classList.remove('locked');
   bootApp();
   setInterval(() => Cloud.pull(), 15000);
+  setInterval(refreshSubStatus, 30 * 60 * 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) Cloud.pull(); });
   window.addEventListener('online', () => { Cloud.push(); Cloud.pull(); });
   // لو في شاشة مفتوحة وقت ما الداتا اتغيرت، حدّث بعد ما تتقفل
@@ -344,6 +347,8 @@ async function cloudBoot() {
     await Cloud.loadLib();
     Cloud.sb = window.supabase.createClient(SUPA.url, SUPA.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     Cloud.sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') recovery = true; });
+    // رقم التواصل اللي بيظهر في صفحة الدخول
+    Cloud.sb.from('app_settings').select('support_phone').maybeSingle().then(({ data }) => { if (data?.support_phone) { Cloud.support = data.support_phone; if (cloudMode === 'in' && document.getElementById('cg_email') && !val('cg_email')) renderCloudGate(); } }, () => {});
     $('#cg_go') && ($('#cg_go').disabled = false);
     if (/error_description=/.test(h)) { history.replaceState(null, '', location.pathname); cloudMode = 'forgot'; renderCloudGate('اللينك ده خلص أو اتستخدم قبل كده. اطلب لينك جديد.'); return; }
     const { data: { session } } = await Cloud.sb.auth.getSession();
@@ -373,5 +378,7 @@ function cloudSettingsHTML() {
   return `<div class="card" style="margin-top:16px"><div class="card-head"><h3>السيرفر</h3>${Cloud.online ? badge('متصل', 'good') : badge('مش متصل', 'bad')}</div>
     <p>الداتا متخزنة على Supabase، وبتتزامن بين كل الأجهزة اللي داخلة بحساب العيادة.</p>
     <div class="small muted">حساب العيادة: <b dir="ltr">${esc(Cloud.user?.email || '')}</b></div>
-    <button class="btn sm" style="margin-top:10px" onclick="cloudSignOut()">خروج الجهاز ده من حساب العيادة</button></div>`;
+    ${Cloud.status?.active_until && !Cloud.status.is_admin ? `<div class="small muted">الاشتراك لحد: <b>${fmtISO(Cloud.status.active_until)}</b></div>` : ''}
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" onclick="cloudSignOut()">خروج الجهاز ده من حساب العيادة</button>
+    ${Cloud.status?.is_admin ? '<button class="btn sm primary" onclick="openAdmin()">لوحة الاشتراكات</button>' : ''}</div></div>`;
 }

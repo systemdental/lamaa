@@ -208,7 +208,7 @@ function viewDashboard() {
       <button class="btn primary" onclick="openBooking({})">+ حجز موعد</button>
       <button class="btn" onclick="openPatientForm()">+ مريض جديد</button>
     </div>
-    ${demoBannerHTML() || backupReminderHTML()}
+    ${typeof subBannerHTML === 'function' ? subBannerHTML() : ''}${demoBannerHTML() || backupReminderHTML()}
     <div class="grid g4">${kpis}</div>
     <div class="grid g2" style="margin-top:16px">
       <div class="card">

@@ -571,3 +571,7 @@ body.public .app, body.public .bottom-nav { display: none; }
 }
 .form-grid > label > :focus { outline: 2px solid var(--p-200); border-color: var(--p-500); }
 .login-card .form-grid { grid-template-columns: 1fr; }
+
+/* ===== لوحة الاشتراكات ===== */
+.admin-page { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg); }
+.admin-inner { max-width: 1200px; margin: 0 auto; padding: 24px 16px 60px; }
