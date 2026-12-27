@@ -1,5 +1,8 @@
 /* ===== التشغيل (آخر ملف، بعد ما كل الشاشات تتحمّل) ===== */
+let appBooted = false;
 function bootApp() {
+  if (appBooted) { renderSidebarFoot(); route(); return; }
+  appBooted = true;
   applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
   document.getElementById('brandName').textContent = APP.name;
   initSearch();

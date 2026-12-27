@@ -262,6 +262,7 @@ async function cloudStart() {
   }
   Cloud.clinicId = cid;
   ({ data: Cloud.status } = await Cloud.sb.rpc('my_status'));
+  saveStatus();
   if (subExpired()) { renderExpired(); return; }
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch (e) { saved = null; }
   const rows = await Cloud.loadInitial();
@@ -325,10 +326,19 @@ function finishCloudBoot() {
   ensureSchema();
   try { localStorage.setItem(APP.storageKey, JSON.stringify(DB)); } catch (e) { /* */ }
   Cloud.saveSnap();
-  Cloud.push();
   document.getElementById('loginRoot')?.remove();
   document.body.classList.remove('locked');
   bootApp();
+  startSync();
+}
+const STATUS_KEY = 'lamaa_cloud_status';
+function saveStatus() { try { localStorage.setItem(STATUS_KEY, JSON.stringify(Cloud.status || null)); } catch (e) { /* */ } }
+let syncStarted = false;
+function startSync() {
+  Cloud.push();
+  Cloud.pull();
+  if (syncStarted) return;
+  syncStarted = true;
   setInterval(() => Cloud.pull(), 15000);
   setInterval(refreshSubStatus, 30 * 60 * 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) Cloud.pull(); });
@@ -337,8 +347,46 @@ function finishCloudBoot() {
   new MutationObserver(() => { if (Cloud.pendingRender && !document.querySelector('#modalRoot .modal')) { Cloud.pendingRender = false; renderSidebarFoot(); rerender(); } }).observe(document.getElementById('modalRoot'), { childList: true });
 }
 
+/* فتح سريع: الجهاز ده داخل قبل كده، فبنفتح باللي عليه فوراً، وبعدين نكمّل مع السيرفر في الخلفية */
+function tryFastBoot() {
+  if (/type=recovery|error_description=/.test(location.hash)) return false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
+    const hasSession = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$|^mock_sess$/.test(k));
+    if (!saved || !saved.c || !hasSession || !localStorage.getItem(APP.storageKey)) return false;
+    Cloud.status = JSON.parse(localStorage.getItem(STATUS_KEY) || 'null');
+    if (!Cloud.status || subExpired()) return false;
+    Cloud.clinicId = saved.c; Cloud.snap = saved.s || {}; Cloud.lastPull = localStorage.getItem(PULL_KEY) || null;
+    loadDB();
+    document.getElementById('loginRoot')?.remove(); document.body.classList.remove('locked');
+    bootApp();
+    return true;
+  } catch (e) { return false; }
+}
+async function fastBootSync() {
+  try {
+    await Cloud.loadLib();
+    if (!Cloud.sb) Cloud.sb = window.supabase.createClient(SUPA.url, SUPA.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    const { data: { session } } = await Cloud.sb.auth.getSession();
+    if (!session) { renderCloudGate('الدخول خلص على الجهاز ده. ادخل تاني بإيميل العيادة.'); return; }
+    Cloud.user = session.user;
+    const { data: st, error } = await Cloud.sb.rpc('my_status');
+    if (error) throw error;
+    Cloud.status = st; saveStatus();
+    if (subExpired()) { renderExpired(); return; }
+    if (!st || st.clinic_id !== Cloud.clinicId) { await cloudStart(); return; }
+    Cloud.on = true;
+    startSync();
+    renderSidebarFoot(); if (!document.querySelector('#modalRoot .modal')) route();
+  } catch (e) {
+    // مفيش نت: كمّل باللي على الجهاز وجرب تاني بعد شوية
+    Cloud.setStatus(false);
+    setTimeout(fastBootSync, 15000);
+  }
+}
+
 async function cloudBoot() {
-  // صفحات المريض (حجز / خطة) لسه محلية: محتاجة سيرفر للمرضى، هتيجي بعدين
+  if (tryFastBoot()) { Cloud.setStatus(false); fastBootSync(); return; }
   renderCloudGate();
   $('#cg_go').disabled = true;
   try {
