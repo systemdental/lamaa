@@ -575,3 +575,6 @@ body.public .app, body.public .bottom-nav { display: none; }
 /* ===== لوحة الاشتراكات ===== */
 .admin-page { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg); }
 .admin-inner { max-width: 1200px; margin: 0 auto; padding: 24px 16px 60px; }
+
+.kpi.clickable { cursor: pointer; transition: transform .12s, box-shadow .12s; }
+.kpi.clickable:hover { transform: translateY(-2px); box-shadow: var(--shadow); }

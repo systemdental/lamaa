@@ -191,15 +191,15 @@ function viewDashboard() {
   const lateInst = on('installments') && can('money') ? installmentRows().filter((r) => r.state === 'overdue') : [];
 
   const kpis = can('money') || !pid ? `
-    <div class="card kpi accent"><div class="label">مواعيد النهارده</div><div class="value">${appts.length}</div><div class="hint">${done} خلصوا · ${waiting.length} في الانتظار</div></div>
-    <div class="card kpi"><div class="label">المحصّل النهارده</div><div class="value">${money(collected)}</div><div class="hint">كل طرق الدفع</div></div>
-    <div class="card kpi"><div class="label">إجمالي المديونيات</div><div class="value">${money(debts)}</div><div class="hint">على كل المرضى</div></div>
-    <div class="card kpi"><div class="label">شغل معمل متأخر</div><div class="value" style="color:${lateLabs.length ? 'var(--bad)' : 'inherit'}">${lateLabs.length}</div><div class="hint">عدّت ميعاد التسليم</div></div>`
+    <div class="card kpi accent clickable" onclick="go('#/agenda')"><div class="label">مواعيد النهارده</div><div class="value">${appts.length}</div><div class="hint">${done} خلصوا · ${waiting.length} في الانتظار</div></div>
+    <div class="card kpi clickable" onclick="go('#/report')" title="التقرير اليومي"><div class="label">المحصّل النهارده</div><div class="value">${money(collected)}</div><div class="hint">كل طرق الدفع</div></div>
+    <div class="card kpi clickable" onclick="go('#/billing/debts')" title="مين عليه فلوس"><div class="label">إجمالي المديونيات</div><div class="value">${money(debts)}</div><div class="hint">على كل المرضى</div></div>
+    <div class="card kpi clickable" onclick="go('#/labs')"><div class="label">شغل معمل متأخر</div><div class="value" style="color:${lateLabs.length ? 'var(--bad)' : 'inherit'}">${lateLabs.length}</div><div class="hint">عدّت ميعاد التسليم</div></div>`
     : `
     <div class="card kpi accent"><div class="label">مواعيدك النهارده</div><div class="value">${appts.length}</div><div class="hint">${done} خلصوا</div></div>
     <div class="card kpi"><div class="label">مواعيدك بكرة</div><div class="value">${tomorrow.length}</div></div>
     <div class="card kpi"><div class="label">خطط محتاجة متابعة</div><div class="value">${followPlans.length}</div></div>
-    <div class="card kpi"><div class="label">شغل معمل متأخر</div><div class="value">${lateLabs.length}</div></div>`;
+    <div class="card kpi clickable" onclick="go('#/labs')"><div class="label">شغل معمل متأخر</div><div class="value">${lateLabs.length}</div></div>`;
 
   setPage('مواعيد اليوم', `
     <div class="row" style="margin-bottom:16px">
