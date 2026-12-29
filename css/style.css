@@ -578,3 +578,17 @@ body.public .app, body.public .bottom-nav { display: none; }
 
 .kpi.clickable { cursor: pointer; transition: transform .12s, box-shadow .12s; }
 .kpi.clickable:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+
+/* ===== الشرح المبدئي ===== */
+#tourRoot { position: fixed; inset: 0; z-index: 150; }
+.tour-shade { position: fixed; inset: 0; background: rgba(15, 5, 35, .6); }
+.tour-shade.clear { background: transparent; }
+.tour-hole { position: fixed; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(15, 5, 35, .6); outline: 3px solid var(--primary); pointer-events: none; transition: all .2s; }
+.tour-card { position: fixed; background: var(--card, #fff); color: var(--ink, inherit); border-radius: 14px; padding: 16px 18px; box-shadow: 0 12px 40px rgba(0,0,0,.3); width: 360px; max-width: calc(100vw - 24px); }
+.tour-card.center { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.tour-card h3 { margin: 2px 0 6px; }
+.tour-card p { margin: 0; line-height: 1.8; }
+.tour-dots { display: flex; gap: 5px; justify-content: center; margin-top: 12px; }
+.tour-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line, #ddd); }
+.tour-dot.on { background: var(--primary); width: 16px; border-radius: 3px; }
+.help-btn { font-weight: 800; width: 36px; height: 36px; border-radius: 50%; padding: 0; }

@@ -119,6 +119,7 @@ function route() {
   const views = { dashboard: viewDashboard, agenda: viewAgenda, patients: viewPatients, patient: () => viewPatient(id), billing: viewBilling, labs: viewLabs, doctors: viewDoctors, report: viewReport, settings: viewSettings, followup: viewFollowup, reports: viewReports };
   (views[page] || viewDashboard)();
   window.scrollTo(0, 0);
+  if (typeof renderTour === 'function') { if (document.getElementById('tourRoot')) renderTour(); else if (!views[page] || page === 'dashboard') maybeStartTour(); }
 }
 /* على الموبايل: شريط تحت فيه أهم 4 شاشات حسب الصلاحية + «المزيد» بيفتح القايمة كلها */
 const BOTTOM_LABELS = { doctors: 'النسب', report: 'التقرير', followup: 'المتابعة' };
@@ -205,13 +206,13 @@ function viewDashboard() {
     <div class="row" style="margin-bottom:16px">
       <div><div class="bold" style="font-size:18px">صباح الخير 👋</div><div class="muted">${fmtDate(t)}</div></div>
       <div class="spacer"></div>
-      <button class="btn primary" onclick="openBooking({})">+ حجز موعد</button>
-      <button class="btn" onclick="openPatientForm()">+ مريض جديد</button>
+      <button class="btn primary" data-tour="book" onclick="openBooking({})">+ حجز موعد</button>
+      <button class="btn" data-tour="newPatient" onclick="openPatientForm()">+ مريض جديد</button>
     </div>
     ${typeof subBannerHTML === 'function' ? subBannerHTML() : ''}${demoBannerHTML() || backupReminderHTML()}
-    <div class="grid g4">${kpis}</div>
+    <div class="grid g4" data-tour="kpis">${kpis}</div>
     <div class="grid g2" style="margin-top:16px">
-      <div class="card">
+      <div class="card" data-tour="today">
         <div class="card-head"><h3>مواعيد النهارده</h3><a href="#/agenda" class="small">فتح الأجندة ←</a></div>
         ${appts.length ? appts.map((a) => {
           const p = patient(a.patientId), d = doctor(a.doctorId), st = APPT_STATUS[a.status];
